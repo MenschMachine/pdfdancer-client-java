@@ -2,12 +2,39 @@ name: Daily Tests
 
 on:
   schedule:
-    # Run daily at 17:04 UTC
-    - cron: '4 17 * * *'
+    # Every day except Monday at 17:04 UTC: single combination
+    - cron: '4 17 * * 0,2-6'
+    # Mondays at 17:04 UTC: full matrix
+    - cron: '4 17 * * 1'
   workflow_dispatch:  # Allow manual triggering
+    inputs:
+      full_matrix:
+        description: 'Run the full OS x Java matrix (default: ubuntu / Java 17 only)'
+        type: boolean
+        default: false
 
 jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    permissions: { }
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - name: Select test matrix
+        id: select
+        env:
+          FULL_MATRIX: ${{ inputs.full_matrix }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          # Full matrix on manual request or for the weekly (Monday) schedule
+          if [ "$FULL_MATRIX" = "true" ] || [ "$SCHEDULE" = "4 17 * * 1" ]; then
+            echo 'matrix={"os":["ubuntu-latest","windows-latest"],"java":[17,21,25]}' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix={"os":["ubuntu-latest"],"java":[17]}' >> "$GITHUB_OUTPUT"
+          fi
+
   daily-test:
+    needs: matrix
     permissions:
       contents: read
     runs-on: ${{ matrix.os }}
@@ -15,9 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 2
-      matrix:
-        os: [ ubuntu-latest, windows-latest ]
-        java: [ 17, 21, 25 ]
+      matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
 
     steps:
       - name: Checkout code
