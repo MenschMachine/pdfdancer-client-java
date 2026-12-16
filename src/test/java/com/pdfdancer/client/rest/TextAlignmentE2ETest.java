@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TextAlignmentE2ETest extends BaseTest {
     private static final String SOURCE_LINE = "This line will be replaced.";
+    private static final String REGULAR_LINE = "This is regular Sans text showing alignment and styles.";
     private static final String MONOSPACE_LINE = "Monospace text: 0123456789 ABC xyz";
     /** The reading unit of Showcase.pdf that has two lines. Its first line is not its last line. */
     private static final String MONOSPACE_UNIT = MONOSPACE_LINE + "\nUnderlined text example";
@@ -84,9 +86,9 @@ class TextAlignmentE2ETest extends BaseTest {
         PDFDancer pdf = createClient("Showcase.pdf");
 
         // One word has no word gaps. The first line of the two-line unit is not its last line,
-        // so the API cannot justify it. The single line stays left-aligned and is not affected.
+        // so the API cannot justify it. The regular line is in a separate edit unit.
         TextEditResponse response = pdf.text().replace(
-                TextReplaceRequest.regex("This line will be replaced\\.|Monospace text: 0123456789 ABC xyz", "Short.")
+                TextReplaceRequest.regex("This is regular Sans text showing alignment and styles\\.|Monospace text: 0123456789 ABC xyz", "Short.")
                         .alignment(TextLayoutRequest.Alignment.JUSTIFIED)
                         .build());
 
@@ -94,8 +96,14 @@ class TextAlignmentE2ETest extends BaseTest {
         assertEquals(1, response.changed(), response.toString());
         assertEquals(List.of(TextOperationDiagnostic.ALIGNMENT_NOT_HONORED),
                 response.errors().stream().map(error -> error.code()).toList(), response.toString());
+        assertEquals(1, response.change().size(), response.toString());
+        assertTrue(!response.change().get(0).reflowUnitIds().isEmpty(), response.toString());
+        assertTrue(!response.errors().get(0).reflowUnitIds().isEmpty(), response.toString());
+        assertTrue(Collections.disjoint(response.change().get(0).reflowUnitIds(),
+                response.errors().get(0).reflowUnitIds()), response.toString());
         new PDFAssertions(pdf)
-                .assertPdfTextOccurrenceCount(SOURCE_LINE, 0, 1)
+                .assertPdfTextOccurrenceCount(REGULAR_LINE, 0, 1)
+                .assertPdfTextOccurrenceCount(SOURCE_LINE, 1, 1)
                 .assertPdfTextOccurrenceCount(MONOSPACE_LINE, 1, 1)
                 .assertPdfTextOccurrenceCount("Short.", 1, 1);
     }
