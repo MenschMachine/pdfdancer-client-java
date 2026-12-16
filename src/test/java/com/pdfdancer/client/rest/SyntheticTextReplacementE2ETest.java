@@ -80,6 +80,8 @@ class SyntheticTextReplacementE2ETest extends BaseTest {
                     PAGE_NUMBER);
         }
         assertions
+                .assertPdfTextContains("Blue River Analytics members use the expanded synthetic", PAGE_NUMBER)
+                .assertPdfTextContains("benefits and support program", PAGE_NUMBER)
                 .assertPdfTextDoesNotContain("{{brand_mark}}")
                 .assertPdfTextDoesNotContain("{{access_badge}}")
                 .assertNumberOfImages(originalImageCount + 3, PAGE_NUMBER);
