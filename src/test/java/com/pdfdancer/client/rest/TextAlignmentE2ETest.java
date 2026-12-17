@@ -1,9 +1,8 @@
 package com.pdfdancer.client.rest;
 
+import com.pdfdancer.common.model.BoundingRect;
 import com.pdfdancer.common.request.TextLayoutRequest;
 import com.pdfdancer.common.request.TextReplaceRequest;
-import com.pdfdancer.common.response.ReadingUnit;
-import com.pdfdancer.common.response.ReadingUnitBounds;
 import com.pdfdancer.common.response.TextEditResponse;
 import com.pdfdancer.common.response.TextOperationDiagnostic;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,17 +20,15 @@ class TextAlignmentE2ETest extends BaseTest {
     private static final String SOURCE_LINE = "This line will be replaced.";
     private static final String REGULAR_LINE = "This is regular Sans text showing alignment and styles.";
     private static final String MONOSPACE_LINE = "Monospace text: 0123456789 ABC xyz";
-    /** The reading unit of Showcase.pdf that has two lines. Its first line is not its last line. */
-    private static final String MONOSPACE_UNIT = MONOSPACE_LINE + "\nUnderlined text example";
 
-    /** Returns the left and right edge of the one reading unit with exactly this text. */
+    /** Returns the left and right edge of the one text line with exactly this text. */
     private static double[] lineExtent(PDFDancer pdf, String text) {
-        List<ReadingUnit> units = pdf.page(1).analyzeReadingUnits().units().stream()
-                .filter(unit -> unit.text() != null && unit.text().strip().equals(text))
+        List<TextLineReference> lines = pdf.page(1).selectTextLines().stream()
+                .filter(line -> text.equals(line.getText()))
                 .toList();
-        assertEquals(1, units.size(), "Expected one line '" + text + "', found " + units.size());
-        ReadingUnitBounds bounds = units.get(0).provenance().bounds();
-        return new double[]{bounds.x(), bounds.x() + bounds.width()};
+        assertEquals(1, lines.size(), "Expected one line '" + text + "', found " + lines.size());
+        BoundingRect bounds = lines.get(0).getPosition().getBoundingRect();
+        return new double[]{bounds.getX(), bounds.getX() + bounds.getWidth()};
     }
 
     // LEFT is not tested here. Without an alignment, the API also keeps the left edge,
@@ -64,7 +61,7 @@ class TextAlignmentE2ETest extends BaseTest {
     @Test
     void replaceJustifiedKeepsBothEdgesOfTheEditedLine() throws IOException {
         PDFDancer pdf = createClient("Showcase.pdf");
-        double[] source = lineExtent(pdf, MONOSPACE_UNIT);
+        double[] source = lineExtent(pdf, MONOSPACE_LINE);
 
         TextEditResponse response = pdf.text().replace(
                 TextReplaceRequest.literal(MONOSPACE_LINE, "Mono a b c d e")
@@ -74,9 +71,9 @@ class TextAlignmentE2ETest extends BaseTest {
         assertEquals(1, response.matched());
         assertEquals(1, response.changed(), response.toString());
         assertTrue(response.errors() == null || response.errors().isEmpty(), response.toString());
-        // The unit starts with the justified line. Without an alignment, the new text is narrower
-        // and the right edge of the unit moves left. So this test fails if the alignment is dropped.
-        double[] saved = lineExtent(new PDFAssertions(pdf).getPdf(), "Mono a b c d e\nUnderlined text example");
+        // Without an alignment, the new text is narrower and the right edge of the line moves left.
+        // So this test fails if the alignment is dropped.
+        double[] saved = lineExtent(new PDFAssertions(pdf).getPdf(), "Mono a b c d e");
         assertEquals(source[0], saved[0], 0.5);
         assertEquals(source[1], saved[1], 0.5);
     }
