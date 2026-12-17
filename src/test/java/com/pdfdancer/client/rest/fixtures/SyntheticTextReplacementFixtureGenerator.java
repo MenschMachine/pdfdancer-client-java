@@ -57,7 +57,7 @@ public final class SyntheticTextReplacementFixtureGenerator {
 
                 drawPlaceholder(content, roboto, 13, 670,
                         "{{organization_name}} employee");
-                drawPlaceholder(content, sourceSans, 12, 568,
+                drawPlaceholder(content, sourceSans, 12, 568, 16,
                         "{{organization_name}} members use the synthetic program");
                 drawPlaceholder(content, jetBrainsMono, 12, 466,
                         "{{support_phone}}");
@@ -91,6 +91,12 @@ public final class SyntheticTextReplacementFixtureGenerator {
             float fontSize,
             float y,
             String text) throws IOException {
+        drawPlaceholder(content, font, fontSize, y, 2, text);
+    }
+
+    private static void drawPlaceholder(
+            PDPageContentStream content, PDFont font, float fontSize, float y, float textOffset,
+            String text) throws IOException {
         content.setNonStrokingColor(new Color(245, 247, 249));
         content.addRect(64, y - 14, 484, 48);
         content.fill();
@@ -98,7 +104,7 @@ public final class SyntheticTextReplacementFixtureGenerator {
         content.setLineWidth(0.75f);
         content.addRect(64, y - 14, 484, 48);
         content.stroke();
-        drawText(content, font, fontSize, 80, y + 2, text, new Color(30, 45, 61));
+        drawText(content, font, fontSize, 80, y + textOffset, text, new Color(30, 45, 61));
     }
 
     private static void drawText(
